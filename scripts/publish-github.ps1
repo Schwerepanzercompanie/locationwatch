@@ -123,11 +123,19 @@ else {
 }
 
 Write-Step "Тег $Tag"
+# Пересоздаём тег на текущем коммите: в него уже попали ссылки на репозиторий
+git tag -d $Tag 2>$null | Out-Null
+git tag -a $Tag -m "LocationWatch $Tag"
 git push origin $Tag
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "Тег уже отправлен или не создан. Проверьте: git tag --list $Tag" -ForegroundColor Yellow
+    Write-Host "Не удалось отправить тег. Проверьте: git tag --list $Tag" -ForegroundColor Yellow
 }
+
+Write-Step 'Описание и темы репозитория'
+& gh repo edit "$owner/$RepoName" `
+    --description 'Аудит того, кто может узнать ваше местоположение в Windows' `
+    --add-topic windows,privacy,geolocation,security-tools,csharp,winforms 2>$null | Out-Null
 
 Write-Host ''
 Write-Host "Готово: https://github.com/$owner/$RepoName" -ForegroundColor Green
-Write-Host 'Release-workflow соберёт exe и опубликует релиз: https://github.com/'$owner'/'$RepoName'/actions'
+Write-Host "Release-workflow соберёт exe: https://github.com/$owner/$RepoName/actions"
