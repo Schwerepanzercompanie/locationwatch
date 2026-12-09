@@ -47,6 +47,16 @@ powershell -STA -File .\LocationWatch.UI.ps1 -autoscan
 
 Изменения интерфейса приложите скриншотом.
 
+## Первая публикация
+
+Если репозиторий ещё не создан:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\publish-github.ps1
+```
+
+Скрипт поставит `gh` (если нет), попросит войти через браузер, создаст приватный репозиторий `locationwatch`, подставит ссылки в документацию и отправит `main` и тег `v1.1.1`. Тег запускает release-workflow.
+
 ## Pull request
 
 1. Ветка от `main`, осмысленное имя (`fix/tabs`, `feat/wifi`).

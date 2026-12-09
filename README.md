@@ -251,7 +251,7 @@ powershell -File .\powershell\LocationWatch.ps1 -Mode SelfTest
 
 CI собирает проект на каждый push и PR, а на тег `v*` публикует релиз с zip-архивом. Перед тегом обновите `AppVersion` в `src/MainForm.cs` и `CHANGELOG.md` — workflow сверяет версию с тегом.
 
-Правила и стиль кода — в [CONTRIBUTING.md](CONTRIBUTING.md).
+Правила и стиль кода — в [CONTRIBUTING.md](CONTRIBUTING.md). Первичная публикация репозитория — `scripts/publish-github.ps1`.
 
 ## Планы
 
