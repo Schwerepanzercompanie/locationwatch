@@ -1,0 +1,60 @@
+name: Сообщение об ошибке
+description: Что-то не работает или показывает неверный вердикт
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за отчёт. Чем точнее данные, тем быстрее разберёмся.
+        Для уязвимостей — не сюда, а в Security Advisories (см. SECURITY.md).
+
+  - type: input
+    id: version
+    attributes:
+      label: Версия приложения
+      description: Видна в заголовке окна
+      placeholder: LocationWatch 1.1.1
+    validations:
+      required: true
+
+  - type: input
+    id: windows
+    attributes:
+      label: Версия Windows
+      placeholder: Windows 11 24H2 (26100)
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги воспроизведения
+      placeholder: |
+        1. Запустить exe
+        2. Нажать «Сканировать»
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Что ожидалось
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Что произошло на самом деле
+      description: Текст из статус-бара, журнал (out/journal-*.log), скриншот
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Дополнительно
+      description: Профили браузеров, установленные расширения, VPN — если относится к делу
+    validations:
+      required: false

@@ -1,0 +1,43 @@
+name: Идея
+description: Новая проверка, улучшение интерфейса или режим работы
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую задачу решает
+      description: Что сейчас неудобно или чего не хватает
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Предложение
+      description: Как это должно работать
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Что затронет
+      options:
+        - Новая проверка (Windows)
+        - Новая проверка (браузеры)
+        - Новая проверка (сеть)
+        - Интерфейс
+        - Мониторинг
+        - Сборка и CI
+        - Другое
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Ограничения проекта
+      options:
+        - label: Проверка не требует прав администратора
+        - label: Проверка не добавляет сетевых запросов без согласия пользователя
+        - label: Проверка только читает систему и ничего не меняет

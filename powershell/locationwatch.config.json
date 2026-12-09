@@ -1,0 +1,22 @@
+{
+  "intervalSec": 3,
+  "networkCheck": false,
+  "processKeywords": [
+    "claude",
+    "anthropic",
+    "chrome-native-host",
+    "codex",
+    "chatgpt",
+    "openai",
+    "copilot",
+    "cursor",
+    "gemini",
+    "perplexity",
+    "ollama",
+    "lmstudio",
+    "lm studio"
+  ],
+  "watchChrome": true,
+  "watchNativeHosts": true,
+  "watchProcesses": true
+}
