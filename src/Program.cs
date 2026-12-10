@@ -32,6 +32,9 @@ namespace LocationWatch
             string scanOnly = null;
             string trace = null;
             int autoClose = 0;
+            string applyUpdate = null;
+            bool noRestart = false;
+            bool autoUpdate = false;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -65,6 +68,11 @@ namespace LocationWatch
                     int parsed;
                     if (int.TryParse(arg.Substring(11), out parsed)) autoClose = parsed;
                 }
+                else if (value == "--apply-update" && i + 1 < args.Length) applyUpdate = args[++i];
+                else if (value == "--no-restart") noRestart = true;
+                else if (value == "-autoupdate") autoUpdate = true;
+                else if (value.StartsWith("-updatecheck:", StringComparison.Ordinal)) Updater.OverrideJson = arg.Substring(13);
+                else if (value == "-updatecheck" && i + 1 < args.Length) Updater.OverrideJson = args[++i];
             }
 
             AppDomain.CurrentDomain.UnhandledException += delegate(object sender, UnhandledExceptionEventArgs e)
@@ -89,6 +97,13 @@ namespace LocationWatch
 
             try
             {
+                if (!string.IsNullOrEmpty(applyUpdate))
+                {
+                    bool applied = Updater.Apply(applyUpdate, !noRestart);
+                    Environment.Exit(applied ? 0 : 1);
+                    return;
+                }
+
                 if (!string.IsNullOrEmpty(scanOnly))
                 {
                     RunScanOnly(scanOnly, network, trace);
@@ -101,7 +116,7 @@ namespace LocationWatch
                     return;
                 }
 
-                Application.Run(new MainForm(autoScan, minimized, screenshot, autoClose, network, trace, autoWatch, demoIp, selectIndex, tabIndex));
+                Application.Run(new MainForm(autoScan, minimized, screenshot, autoClose, network, trace, autoWatch, demoIp, selectIndex, tabIndex, autoUpdate));
             }
             catch (Exception ex)
             {

@@ -1,7 +1,7 @@
 # LocationWatch
 
 ![build](https://github.com/Schwerepanzercompanie/locationwatch/actions/workflows/build.yml/badge.svg)
-![Версия](https://img.shields.io/badge/версия-1.1.1-blue)
+![Версия](https://img.shields.io/badge/версия-1.2.0-blue)
 ![Платформа](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 ![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4)
 ![Лицензия](https://img.shields.io/badge/лицензия-MIT-green)
@@ -10,7 +10,7 @@
 
 **`LocationWatch.exe`** — самостоятельное приложение: оконный интерфейс, светофор, иконка в трее. Никаких скриптов, консолей и установки: скопировали папку — запустили.
 
-Текущая версия — **1.1.1**; она видна в заголовке окна.
+Текущая версия — **1.2.0**; она видна в заголовке окна.
 
 ![Окно LocationWatch](docs/ui.png)
 
@@ -27,6 +27,14 @@
 Готовый `LocationWatch.exe` лежит в [Releases](../../releases). В репозитории бинарников нет: exe собирается в CI на каждый тег, поэтому исходники и артефакт всегда совпадают.
 
 Собранный вручную: `.\build.ps1` → `dist/LocationWatch-<версия>.zip`.
+
+## Обновления
+
+Раз в сутки приложение проверяет последний релиз на GitHub. Если версия новее, внизу появляется кнопка «Обновить до X»: она скачивает exe, сверяет размер и запускает замену — новый файл ждёт завершения старого процесса, копируется поверх и перезапускает приложение.
+
+Проверку можно отключить в `settings.json` рядом с exe: `"checkForUpdates": false`. Это единственный фоновый сетевой запрос приложения, кроме проверки внешнего IP, которую вы включаете сами.
+
+Автопроверка работает, только когда репозиторий публичный: релизы приватного GitHub не отдаёт без авторизации. Вручную скачать всегда можно из Releases.
 
 ## Как читать результат
 
@@ -205,7 +213,7 @@ powershell -File build\make-assets.ps1
 | `LocationWatch.exe` | собирается `build.ps1`, в репозитории отсутствует |
 | `build.ps1` | сборка exe, smoke-тест и zip-пакет |
 | `Run-LocationWatch.cmd` | лаунчер с передачей параметров |
-| `src/*.cs` | исходники: `Program`, `MainForm`, `Scanner`, `Watcher`, `Journal`, `JournalForm`, `IconFactory`, `Model` |
+| `src/*.cs` | исходники: `Program`, `MainForm`, `Scanner`, `Watcher`, `Updater`, `Journal`, `JournalForm`, `IconFactory`, `Model` |
 | `src/app.manifest` | DPI-awareness и уровень прав (asInvoker) |
 | `build/make-assets.ps1` | генератор `app.ico` |
 | `.github/workflows/` | CI: сборка на push/PR, релиз на тег `v*` |

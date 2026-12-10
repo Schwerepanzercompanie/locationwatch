@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
     Публикует проект на GitHub: ставит gh, входит, создаёт репозиторий, пушит main и тег.
@@ -24,7 +24,7 @@ param(
     [string]$RepoName = 'locationwatch',
     [ValidateSet('private', 'public')]
     [string]$Visibility = 'private',
-    [string]$Tag = 'v1.1.1'
+    [string]$Tag = 'v1.2.0'
 )
 
 $ErrorActionPreference = 'Stop'

@@ -56,6 +56,11 @@ namespace LocationWatch
         private Panel detailBar;
         private Button btnCopy;
         private Label lblActionUrl;
+        private Button btnUpdates;
+
+        private UpdateInfo pendingUpdate;
+        private bool updateChecking;
+        private AppSettings settings;
 
         private NotifyIcon notify;
         private ContextMenuStrip menu;
@@ -92,6 +97,7 @@ namespace LocationWatch
         private readonly string demoDetails;
         private readonly int selectIndex;
         private readonly int tabIndex;
+        private readonly bool autoUpdate;
 
         private readonly List<Finding> findingsCache = new List<Finding>();
         private readonly List<Finding> infoCache = new List<Finding>();
@@ -111,7 +117,7 @@ namespace LocationWatch
             public string Url;
         }
 
-        public const string AppVersion = "1.1.1";
+        public const string AppVersion = "1.2.0";
         private float scale = 1f;
 
         private int S(int value)
@@ -119,7 +125,7 @@ namespace LocationWatch
             return (int)Math.Round(value * scale);
         }
 
-        public MainForm(bool autoScan, bool minimized, string screenshot, int autoClose, bool network, string trace, bool watch, string demo, int select, int tab)
+        public MainForm(bool autoScan, bool minimized, string screenshot, int autoClose, bool network, string trace, bool watch, string demo, int select, int tab, bool autoUpdateFlag)
         {
             startAutoScan = autoScan;
             startMinimized = minimized;
@@ -131,6 +137,7 @@ namespace LocationWatch
             demoDetails = demo;
             selectIndex = select;
             tabIndex = tab;
+            autoUpdate = autoUpdateFlag;
 
             Trace("ctor start");
 
@@ -463,6 +470,18 @@ namespace LocationWatch
             lblStatus.ForeColor = ColorMuted;
             lblStatus.Text = "Готово к работе";
             statusPanel.Controls.Add(lblStatus);
+
+            btnUpdates = new Button();
+            btnUpdates.Text = "Обновления";
+            btnUpdates.Dock = DockStyle.Right;
+            btnUpdates.Width = S(130);
+            btnUpdates.FlatStyle = FlatStyle.Flat;
+            btnUpdates.BackColor = ColorPanel;
+            btnUpdates.ForeColor = ColorMuted;
+            btnUpdates.FlatAppearance.BorderSize = 0;
+            btnUpdates.Cursor = Cursors.Hand;
+            btnUpdates.Click += delegate { CheckForUpdates(true); };
+            statusPanel.Controls.Add(btnUpdates);
 
             Controls.Add(split);
             Controls.Add(header);
@@ -1078,6 +1097,7 @@ namespace LocationWatch
             menu = new ContextMenuStrip();
             menu.Items.Add("Открыть окно");
             menu.Items.Add("Сканировать");
+            menu.Items.Add("Проверить обновления");
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Выход");
 
@@ -1089,8 +1109,9 @@ namespace LocationWatch
             };
 
             menu.Items[1].Click += delegate { StartScan(); };
+            menu.Items[2].Click += delegate { CheckForUpdates(true); };
 
-            menu.Items[3].Click += delegate
+            menu.Items[4].Click += delegate
             {
                 notify.Visible = false;
                 Close();
@@ -1419,6 +1440,166 @@ namespace LocationWatch
         }
 
         // ------------------------------------------------------------------
+        // Обновления
+        // ------------------------------------------------------------------
+
+        private void CheckForUpdates(bool manual)
+        {
+            if (updateChecking) return;
+
+            updateChecking = true;
+            btnUpdates.Enabled = false;
+            lblStatus.Text = "Проверяю обновления…";
+            Trace("update check");
+
+            Task.Run(() => Updater.Check(AppVersion, Updater.OverrideJson))
+                .ContinueWith(t =>
+                {
+                    UpdateInfo info;
+
+                    if (t.IsFaulted || t.Result == null)
+                    {
+                        info = new UpdateInfo();
+                        info.Error = "Ошибка проверки обновлений";
+                    }
+                    else
+                    {
+                        info = t.Result;
+                    }
+
+                    OnUpdateChecked(info, manual);
+                }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        private void OnUpdateChecked(UpdateInfo info, bool manual)
+        {
+            updateChecking = false;
+            btnUpdates.Enabled = true;
+
+            if (settings != null)
+            {
+                settings.LastCheck = DateTime.Now;
+                settings.Save();
+            }
+
+            if (!string.IsNullOrEmpty(info.Error))
+            {
+                pendingUpdate = null;
+                btnUpdates.Text = "Обновления";
+                btnUpdates.ForeColor = ColorMuted;
+                lblStatus.Text = "Проверка обновлений недоступна";
+
+                if (manual)
+                {
+                    MessageBox.Show(info.Error, "Проверка обновлений", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+
+                return;
+            }
+
+            if (!info.Available)
+            {
+                pendingUpdate = null;
+                btnUpdates.Text = "Обновления";
+                btnUpdates.ForeColor = ColorMuted;
+                lblStatus.Text = "Установлена последняя версия " + AppVersion;
+
+                if (manual)
+                {
+                    MessageBox.Show("Установлена последняя версия: " + AppVersion, "Обновления", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+
+                return;
+            }
+
+            pendingUpdate = info;
+            btnUpdates.Text = "Обновить до " + info.Version;
+            btnUpdates.ForeColor = ColorAccent;
+            lblStatus.Text = string.Format("Доступна версия {0}", info.Version);
+            Journal.Write(string.Format("Доступно обновление {0} (текущая {1})", info.Version, AppVersion));
+
+            if (autoUpdate)
+            {
+                InstallUpdate();
+            }
+            else if (manual)
+            {
+                AskInstallUpdate();
+            }
+            else
+            {
+                try
+                {
+                    notify.ShowBalloonTip(6000, "LocationWatch", "Доступна версия " + info.Version + ". Нажмите «Обновить» внизу окна.", ToolTipIcon.Info);
+                }
+                catch { }
+            }
+        }
+
+        private void AskInstallUpdate()
+        {
+            if (pendingUpdate == null) return;
+
+            DialogResult answer = MessageBox.Show(
+                string.Format("Доступна версия {0}, у вас {1}.{2}{2}Скачать и установить сейчас?", pendingUpdate.Version, AppVersion, Environment.NewLine),
+                "Обновление",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (answer == DialogResult.Yes) InstallUpdate();
+        }
+
+        private void InstallUpdate()
+        {
+            if (pendingUpdate == null || updateChecking) return;
+
+            UpdateInfo info = pendingUpdate;
+            string tempFile = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LocationWatch-" + info.Version + ".exe");
+
+            btnUpdates.Enabled = false;
+            lblStatus.Text = "Скачиваю обновление…";
+
+            Task.Run(() => Updater.Download(info, tempFile, percent =>
+            {
+                try
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        lblStatus.Text = string.Format("Скачивание обновления: {0}%", percent);
+                    }));
+                }
+                catch { }
+            }))
+            .ContinueWith(t =>
+            {
+                bool downloaded = !t.IsFaulted && t.Result;
+
+                if (!downloaded)
+                {
+                    btnUpdates.Enabled = true;
+                    lblStatus.Text = "Не удалось скачать обновление";
+                    MessageBox.Show("Не удалось скачать обновление. Проверьте интернет или скачайте вручную со страницы релиза.",
+                        "Обновление", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                try
+                {
+                    string target = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                    System.Diagnostics.Process.Start(tempFile, "--apply-update \"" + target + "\"");
+                    Journal.Write("Обновление: запущен установщик, приложение закрывается");
+                    Close();
+                }
+                catch (Exception ex)
+                {
+                    btnUpdates.Enabled = true;
+                    lblStatus.Text = "Не удалось запустить установку";
+                    MessageBox.Show("Не удалось запустить установку: " + ex.Message, "Обновление", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        // ------------------------------------------------------------------
         // События формы
         // ------------------------------------------------------------------
 
@@ -1433,6 +1614,12 @@ namespace LocationWatch
             netTimer.Interval = 20000;
             netTimer.Tick += delegate { UpdateNetworkText(); };
             netTimer.Start();
+
+            settings = AppSettings.Load();
+            if (settings.CheckForUpdates && (DateTime.Now - settings.LastCheck) > TimeSpan.FromHours(24))
+            {
+                BeginInvoke((Action)(() => CheckForUpdates(false)));
+            }
 
             try
             {

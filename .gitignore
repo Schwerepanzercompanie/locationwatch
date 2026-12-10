@@ -8,6 +8,7 @@ build/app.ico
 out/
 powershell/out/
 *.log
+settings.json
 
 # IDE / editor
 .vs/
