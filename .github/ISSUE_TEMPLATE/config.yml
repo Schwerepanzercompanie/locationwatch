@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Уязвимость
-    url: https://github.com/<owner>/locationwatch/security/advisories/new
+    url: https://github.com/Schwerepanzercompanie/locationwatch/security/advisories/new
     about: Приватный канал для сообщений об уязвимостях
   - name: Вопрос по использованию
-    url: https://github.com/<owner>/locationwatch/discussions
+    url: https://github.com/Schwerepanzercompanie/locationwatch/discussions
     about: Обсуждения, вопросы, идеи

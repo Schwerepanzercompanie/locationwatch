@@ -10,7 +10,7 @@
 ## Как сообщить об уязвимости
 
 Не открывайте публичный issue, если речь об уязвимости. Используйте
-[GitHub Security Advisories](https://github.com/<owner>/locationwatch/security/advisories/new) —
+[GitHub Security Advisories](https://github.com/Schwerepanzercompanie/locationwatch/security/advisories/new) —
 это приватный канал, доступный только мейнтейнеру.
 
 Опишите: версию, версию Windows, шаги воспроизведения и что именно позволяет сделать уязвимость.

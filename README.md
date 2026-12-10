@@ -1,5 +1,6 @@
 # LocationWatch
 
+![build](https://github.com/Schwerepanzercompanie/locationwatch/actions/workflows/build.yml/badge.svg)
 ![Версия](https://img.shields.io/badge/версия-1.1.1-blue)
 ![Платформа](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
 ![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4)
@@ -174,7 +175,7 @@ LocationWatch.exe -network                 включить проверку в�
 Нужны Windows 10/11 и PowerShell 5.1 — больше ничего:
 
 ```powershell
-git clone https://github.com/<owner>/locationwatch.git
+git clone https://github.com/Schwerepanzercompanie/locationwatch.git
 cd locationwatch
 powershell -File .\build.ps1
 ```
