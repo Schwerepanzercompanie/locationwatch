@@ -24,7 +24,7 @@ param(
     [string]$RepoName = 'locationwatch',
     [ValidateSet('private', 'public')]
     [string]$Visibility = 'private',
-    [string]$Tag = 'v1.2.0'
+    [string]$Tag = 'v1.3.0'
 )
 
 $ErrorActionPreference = 'Stop'

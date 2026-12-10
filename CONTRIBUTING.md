@@ -55,7 +55,7 @@ powershell -STA -File .\LocationWatch.UI.ps1 -autoscan
 powershell -ExecutionPolicy Bypass -File .\scripts\publish-github.ps1
 ```
 
-Скрипт поставит `gh` (если нет), попросит войти через браузер, создаст приватный репозиторий `locationwatch`, подставит ссылки в документацию и отправит `main` и тег `v1.2.0`. Тег запускает release-workflow.
+Скрипт поставит `gh` (если нет), попросит войти через браузер, создаст приватный репозиторий `locationwatch`, подставит ссылки в документацию и отправит `main` и тег `v1.3.0`. Тег запускает release-workflow.
 
 ## Pull request
 

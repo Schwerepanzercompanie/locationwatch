@@ -32,7 +32,7 @@ namespace LocationWatch
             BackColor = ColorBg;
             ForeColor = ColorText;
             Font = new Font("Segoe UI", 9.5f);
-            Icon = IconFactory.Create("gray", -1);
+            Icon = IconFactory.Create("gray", -1, false);
 
             Panel header = new Panel();
             header.Dock = DockStyle.Top;

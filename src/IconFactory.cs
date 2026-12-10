@@ -55,7 +55,7 @@ namespace LocationWatch
             return bitmap;
         }
 
-        public static Icon Create(string verdict, int progress)
+        public static Icon Create(string verdict, int progress, bool monitoring)
         {
             Bitmap bmp = new Bitmap(32, 32);
 
@@ -83,6 +83,17 @@ namespace LocationWatch
                 else
                 {
                     Color color = VerdictColor(verdict);
+
+                    // Кольцо вокруг точки = режим слежения активен
+                    if (monitoring)
+                    {
+                        Color ringColor = verdict == "gray" ? Color.FromArgb(76, 141, 255) : color;
+
+                        using (Pen ring = new Pen(ringColor, 2f))
+                        {
+                            g.DrawEllipse(ring, 1.5f, 1.5f, 29f, 29f);
+                        }
+                    }
 
                     using (SolidBrush glow = new SolidBrush(Color.FromArgb(38, color)))
                     {

@@ -94,6 +94,8 @@ namespace LocationWatch
         private bool networkEnabled;
         private string netDetails;
         private bool netFailed;
+        private bool egressChecking;
+        private DateTime lastEgressAttempt = DateTime.MinValue;
         private readonly string demoDetails;
         private readonly int selectIndex;
         private readonly int tabIndex;
@@ -117,7 +119,7 @@ namespace LocationWatch
             public string Url;
         }
 
-        public const string AppVersion = "1.2.1";
+        public const string AppVersion = "1.3.0";
         private float scale = 1f;
 
         private int S(int value)
@@ -189,7 +191,7 @@ namespace LocationWatch
             BackColor = ColorBg;
             ForeColor = ColorText;
             Font = fontBase;
-            Icon = GetSolidIcon("gray");
+            Icon = GetSolidIcon("gray", false);
 
             header = new Panel();
             header.Dock = DockStyle.Top;
@@ -525,8 +527,20 @@ namespace LocationWatch
                 using (Pen pen = new Pen(ColorBorder, 1f)) g.DrawPath(pen, path);
             }
 
-            string[] names = new string[] { "red", "yellow", "green" };
-            Color[] colors = new Color[]
+            // Кольцо вокруг светофора = режим слежения активен
+            if (monitoring)
+            {
+                Color ringColor = verdict == "gray" ? Color.FromArgb(76, 141, 255) : IconFactory.VerdictColor(verdict);
+                RectangleF ringRect = new RectangleF(1.5f * k, 1.5f * k, 121 * k, 179 * k);
+
+                using (GraphicsPath ringPath = RoundedRect(ringRect, 20 * k))
+                using (Pen ring = new Pen(ringColor, 2.5f * k))
+                {
+                    g.DrawPath(ring, ringPath);
+                }
+            }
+
+            string[] names = new string[] { "red", "yellow", "green" };            Color[] colors = new Color[]
             {
                 Color.FromArgb(229, 84, 75),
                 Color.FromArgb(232, 179, 58),
@@ -965,12 +979,6 @@ namespace LocationWatch
 
             SetWindowIcon(result.Verdict);
 
-            Trace(string.Format("layout list={0}x{1} col0={2} col1={3} measure={4} font={5} rowH={6}",
-                list.Width, list.Height, list.Columns[0].Width, list.Columns[1].Width,
-                TextRenderer.MeasureText("КРИТИЧНО", list.Font).Width,
-                list.Font.Size,
-                list.GetItemRect(0).Height));
-
             lblStatus.Text = string.Format("Браузеры: {0} · расширения: {1} · native-хосты: {2} · записей доступа: {3}",
                 result.BrowserCount, result.ExtensionCount, result.NativeHostCount, result.ConsentEntries);
 
@@ -989,20 +997,11 @@ namespace LocationWatch
                 netFailed = !result.EgressOk;
                 netCheckedAt = DateTime.Now;
                 egressAt = result.EgressOk ? netCheckedAt : null;
+                lastEgressAttempt = netCheckedAt.Value;
 
                 if (result.EgressOk)
                 {
-                    List<string> parts = new List<string>();
-
-                    if (!string.IsNullOrEmpty(result.EgressIp)) parts.Add(result.EgressIp);
-                    if (!string.IsNullOrEmpty(result.EgressCity)) parts.Add(result.EgressCity);
-                    if (!string.IsNullOrEmpty(result.EgressCountry)) parts.Add(result.EgressCountry);
-
-                    string org = result.EgressOrg ?? "";
-                    if (org.Length > 42) org = org.Substring(0, 42) + "…";
-                    if (!string.IsNullOrEmpty(org)) parts.Add(org);
-
-                    netDetails = string.Join(" · ", parts.ToArray());
+                    netDetails = FormatEgress(result.EgressIp, result.EgressCity, result.EgressCountry, result.EgressOrg);
                 }
 
                 UpdateNetworkText();
@@ -1066,9 +1065,14 @@ namespace LocationWatch
             Close();
         }
 
+        private void UpdateTitle()
+        {
+            Text = "LocationWatch " + AppVersion + (monitoring ? " · слежение" : "");
+        }
+
         private void SetWindowIcon(string state)
         {
-            Icon icon = IconFactory.Create(state, -1);
+            Icon icon = IconFactory.Create(state, -1, monitoring);
             Icon previous = windowIcon;
 
             windowIcon = icon;
@@ -1090,7 +1094,7 @@ namespace LocationWatch
         private void BuildTray()
         {
             notify = new NotifyIcon();
-            notify.Icon = GetSolidIcon("gray");
+            notify.Icon = GetSolidIcon("gray", false);
             notify.Text = "LocationWatch";
             notify.Visible = true;
 
@@ -1126,14 +1130,16 @@ namespace LocationWatch
             };
         }
 
-        private Icon GetSolidIcon(string name)
+        private Icon GetSolidIcon(string name, bool withRing)
         {
-            if (!solidIcons.ContainsKey(name))
+            string key = name + (withRing ? "-monitoring" : "");
+
+            if (!solidIcons.ContainsKey(key))
             {
-                solidIcons[name] = IconFactory.Create(name, -1);
+                solidIcons[key] = IconFactory.Create(name, -1, withRing);
             }
 
-            return solidIcons[name];
+            return solidIcons[key];
         }
 
         private void UpdateTray()
@@ -1148,7 +1154,7 @@ namespace LocationWatch
                     arcIcon = null;
                 }
 
-                arcIcon = IconFactory.Create("gray", progressValue);
+                arcIcon = IconFactory.Create("gray", progressValue, false);
                 notify.Icon = arcIcon;
                 notify.Text = Limit(string.Format("LocationWatch: сканирование {0}%", progressValue));
                 return;
@@ -1160,7 +1166,7 @@ namespace LocationWatch
                 arcIcon = null;
             }
 
-            notify.Icon = GetSolidIcon(verdict);
+            notify.Icon = GetSolidIcon(verdict, monitoring);
 
             if (monitoring)
             {
@@ -1196,11 +1202,11 @@ namespace LocationWatch
         {
             networkEnabled = !networkEnabled;
 
-            if (!networkEnabled)
-            {
-                netDetails = null;
-                netFailed = false;
-            }
+            netDetails = null;
+            netFailed = false;
+            egressChecking = false;
+
+            if (networkEnabled) RefreshEgress();
 
             UpdateNetworkText();
         }
@@ -1213,9 +1219,9 @@ namespace LocationWatch
 
             if (!networkEnabled)
             {
-                text = "Внешний IP — выключено. Включите, чтобы увидеть, что о вас знает внешний сервис.";
+                text = "Следить за внешним IP — выключено. Включите, чтобы видеть, что о вас знает внешний сервис.";
             }
-            else if (scanning)
+            else if (egressChecking || scanning)
             {
                 text = "Внешний IP — запрашиваю…";
             }
@@ -1233,13 +1239,60 @@ namespace LocationWatch
             }
             else
             {
-                text = "Внешний IP — включено. Нажмите «Сканировать», чтобы увидеть данные.";
+                text = "Следить за внешним IP — включено, данных пока нет.";
             }
 
             lblNetText.Text = text;
             lblNetText.ForeColor = networkEnabled ? ColorText : ColorMuted;
 
             if (netPanel != null) netPanel.Invalidate();
+        }
+
+        private void RefreshEgress()
+        {
+            if (!networkEnabled || egressChecking) return;
+
+            egressChecking = true;
+            lastEgressAttempt = DateTime.Now;
+            UpdateNetworkText();
+
+            Task.Run(() => Scanner.GetNetworkState(true))
+                .ContinueWith(t =>
+                {
+                    egressChecking = false;
+                    netCheckedAt = DateTime.Now;
+
+                    NetworkState state = t.IsFaulted ? null : t.Result;
+
+                    if (state != null && state.EgressOk)
+                    {
+                        netDetails = FormatEgress(state.EgressIp, state.EgressCity, state.EgressCountry, state.EgressOrg);
+                        netFailed = false;
+                        egressAt = netCheckedAt;
+                    }
+                    else
+                    {
+                        netDetails = null;
+                        netFailed = true;
+                    }
+
+                    UpdateNetworkText();
+                }, TaskScheduler.FromCurrentSynchronizationContext());
+        }
+
+        private static string FormatEgress(string ip, string city, string country, string org)
+        {
+            List<string> parts = new List<string>();
+
+            if (!string.IsNullOrEmpty(ip)) parts.Add(ip);
+            if (!string.IsNullOrEmpty(city)) parts.Add(city);
+            if (!string.IsNullOrEmpty(country)) parts.Add(country);
+
+            string organization = org ?? "";
+            if (organization.Length > 42) organization = organization.Substring(0, 42) + "…";
+            if (!string.IsNullOrEmpty(organization)) parts.Add(organization);
+
+            return string.Join(" · ", parts.ToArray());
         }
 
         private void NetworkPanel_Paint(object sender, PaintEventArgs e)
@@ -1314,6 +1367,10 @@ namespace LocationWatch
             btnWatch.BackColor = Color.FromArgb(58, 46, 30);
             btnWatch.FlatAppearance.BorderColor = Color.FromArgb(120, 96, 48);
 
+            UpdateTitle();
+            SetWindowIcon(verdict);
+            LampPanel_Refresh();
+
             eventsCache.Clear();
             activeTab = 2;
             RefreshList();
@@ -1358,6 +1415,10 @@ namespace LocationWatch
             btnWatch.BackColor = ColorPanel2;
             btnWatch.FlatAppearance.BorderColor = ColorBorder;
 
+            UpdateTitle();
+            SetWindowIcon(verdict);
+            LampPanel_Refresh();
+
             activeTab = 0;
             RefreshList();
 
@@ -1386,6 +1447,12 @@ namespace LocationWatch
         private void FlushWatchQueue()
         {
             if (!monitoring) return;
+
+            // В мониторинге внешний IP обновляется раз в 15 минут
+            if (networkEnabled && !egressChecking && (DateTime.Now - lastEgressAttempt) > TimeSpan.FromMinutes(15))
+            {
+                RefreshEgress();
+            }
 
             List<WatchEvent> batch = new List<WatchEvent>();
 
