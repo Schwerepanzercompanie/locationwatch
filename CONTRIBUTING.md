@@ -7,7 +7,7 @@
 Нужна только Windows 10/11 и .NET Framework 4.8 (входит в систему).
 
 ```powershell
-git clone https://github.com/<owner>/locationwatch.git
+git clone https://github.com/Schwerepanzercompanie/locationwatch.git
 cd locationwatch
 powershell -File .\build.ps1
 ```
