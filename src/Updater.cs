@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -15,6 +16,7 @@ namespace LocationWatch
         public string Version = "";
         public string DownloadUrl = "";
         public string PageUrl = "";
+        public string Digest = "";
         public long Size;
         public string Error = "";
     }
@@ -88,6 +90,7 @@ namespace LocationWatch
                         if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
 
                         info.DownloadUrl = Convert.ToString(Get(item, "browser_download_url"));
+                        info.Digest = Convert.ToString(Get(item, "digest"));
                         info.Size = Convert.ToInt64(Get(item, "size") ?? 0);
                         break;
                     }
@@ -158,6 +161,19 @@ namespace LocationWatch
                     return false;
                 }
 
+                // GitHub отдаёт digest вида "sha256:<hex>" — сверяем, чтобы исключить подмену
+                if (!string.IsNullOrEmpty(info.Digest) && info.Digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                {
+                    string expected = info.Digest.Substring(7).Trim();
+                    string actual = ComputeSha256(destination);
+
+                    if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
+                    {
+                        try { File.Delete(destination); } catch { }
+                        return false;
+                    }
+                }
+
                 return true;
             }
             catch
@@ -201,6 +217,20 @@ namespace LocationWatch
             }
 
             return false;
+        }
+
+        public static string ComputeSha256(string path)
+        {
+            using (FileStream stream = File.OpenRead(path))
+            using (SHA256 sha = SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(stream);
+                StringBuilder builder = new StringBuilder(hash.Length * 2);
+
+                foreach (byte value in hash) builder.Append(value.ToString("x2"));
+
+                return builder.ToString();
+            }
         }
 
         public static int CompareVersions(string left, string right)

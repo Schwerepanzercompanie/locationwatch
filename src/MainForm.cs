@@ -117,7 +117,7 @@ namespace LocationWatch
             public string Url;
         }
 
-        public const string AppVersion = "1.2.0";
+        public const string AppVersion = "1.2.1";
         private float scale = 1f;
 
         private int S(int value)
@@ -1476,25 +1476,24 @@ namespace LocationWatch
             updateChecking = false;
             btnUpdates.Enabled = true;
 
-            if (settings != null)
-            {
-                settings.LastCheck = DateTime.Now;
-                settings.Save();
-            }
-
             if (!string.IsNullOrEmpty(info.Error))
             {
                 pendingUpdate = null;
                 btnUpdates.Text = "Обновления";
                 btnUpdates.ForeColor = ColorMuted;
                 lblStatus.Text = "Проверка обновлений недоступна";
-
                 if (manual)
                 {
                     MessageBox.Show(info.Error, "Проверка обновлений", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
 
                 return;
+            }
+
+            if (settings != null)
+            {
+                settings.LastCheck = DateTime.Now;
+                settings.Save();
             }
 
             if (!info.Available)

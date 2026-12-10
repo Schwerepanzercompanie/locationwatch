@@ -35,6 +35,7 @@ namespace LocationWatch
             string applyUpdate = null;
             bool noRestart = false;
             bool autoUpdate = false;
+            string probeUpdate = null;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -71,6 +72,7 @@ namespace LocationWatch
                 else if (value == "--apply-update" && i + 1 < args.Length) applyUpdate = args[++i];
                 else if (value == "--no-restart") noRestart = true;
                 else if (value == "-autoupdate") autoUpdate = true;
+                else if (value == "-probeupdate" && i + 1 < args.Length) probeUpdate = args[++i];
                 else if (value.StartsWith("-updatecheck:", StringComparison.Ordinal)) Updater.OverrideJson = arg.Substring(13);
                 else if (value == "-updatecheck" && i + 1 < args.Length) Updater.OverrideJson = args[++i];
             }
@@ -101,6 +103,31 @@ namespace LocationWatch
                 {
                     bool applied = Updater.Apply(applyUpdate, !noRestart);
                     Environment.Exit(applied ? 0 : 1);
+                    return;
+                }
+
+                if (!string.IsNullOrEmpty(probeUpdate))
+                {
+                    int separator = probeUpdate.IndexOf('|');
+                    string jsonPath = separator > 0 ? probeUpdate.Substring(0, separator) : probeUpdate;
+                    string destination = separator > 0 ? probeUpdate.Substring(separator + 1) : Path.Combine(Path.GetTempPath(), "probe-download.exe");
+
+                    UpdateInfo info = Updater.Check("1.0.0", jsonPath);
+
+                    System.Text.StringBuilder report = new System.Text.StringBuilder();
+                    report.AppendLine("available=" + info.Available);
+                    report.AppendLine("version=" + info.Version);
+                    report.AppendLine("error=" + info.Error);
+                    report.AppendLine("digest=" + info.Digest);
+                    report.AppendLine("size=" + info.Size);
+                    report.AppendLine("url=" + info.DownloadUrl);
+
+                    bool downloaded = Updater.Download(info, destination, null);
+                    report.AppendLine("download=" + downloaded);
+
+                    if (downloaded) report.AppendLine("sha=" + Updater.ComputeSha256(destination));
+
+                    File.WriteAllText(destination + ".txt", report.ToString());
                     return;
                 }
 
