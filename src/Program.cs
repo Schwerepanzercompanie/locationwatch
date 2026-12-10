@@ -122,10 +122,11 @@ namespace LocationWatch
                     report.AppendLine("size=" + info.Size);
                     report.AppendLine("url=" + info.DownloadUrl);
 
-                    bool downloaded = Updater.Download(info, destination, null);
-                    report.AppendLine("download=" + downloaded);
+                    DownloadResult download = Updater.Download(info, destination, null);
+                    report.AppendLine("download=" + download.Ok);
+                    report.AppendLine("downloadError=" + download.Error);
 
-                    if (downloaded) report.AppendLine("sha=" + Updater.ComputeSha256(destination));
+                    if (download.Ok) report.AppendLine("sha=" + Updater.ComputeSha256(destination));
 
                     File.WriteAllText(destination + ".txt", report.ToString());
                     return;

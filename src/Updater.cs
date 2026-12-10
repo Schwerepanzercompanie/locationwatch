@@ -17,7 +17,14 @@ namespace LocationWatch
         public string DownloadUrl = "";
         public string PageUrl = "";
         public string Digest = "";
+        public string AssetApiUrl = "";
         public long Size;
+        public string Error = "";
+    }
+
+    public class DownloadResult
+    {
+        public bool Ok;
         public string Error = "";
     }
 
@@ -90,6 +97,7 @@ namespace LocationWatch
                         if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
 
                         info.DownloadUrl = Convert.ToString(Get(item, "browser_download_url"));
+                        info.AssetApiUrl = Convert.ToString(Get(item, "url"));
                         info.Digest = Convert.ToString(Get(item, "digest"));
                         info.Size = Convert.ToInt64(Get(item, "size") ?? 0);
                         break;
@@ -124,15 +132,51 @@ namespace LocationWatch
             return info;
         }
 
-        public static bool Download(UpdateInfo info, string destination, Action<int> progress)
+        public static DownloadResult Download(UpdateInfo info, string destination, Action<int> progress)
         {
+            DownloadResult result = new DownloadResult();
+            List<string> errors = new List<string>();
+
+            // Первый адрес — обычная ссылка на файл, второй — API-адрес ассета:
+            // иногда один из хостов недоступен из-за прокси или фильтрации.
+            string[] urls = new string[] { info.DownloadUrl, info.AssetApiUrl };
+
+            foreach (string url in urls)
+            {
+                if (string.IsNullOrEmpty(url)) continue;
+
+                bool isApi = url.IndexOf("/releases/assets/", StringComparison.OrdinalIgnoreCase) >= 0;
+                string error;
+
+                if (TryDownload(url, isApi, info, destination, progress, out error))
+                {
+                    result.Ok = true;
+                    return result;
+                }
+
+                errors.Add(error);
+            }
+
+            result.Error = errors.Count > 0 ? string.Join("; ", errors.ToArray()) : "нет адреса для скачивания";
+            return result;
+        }
+
+        private static bool TryDownload(string url, bool isApi, UpdateInfo info, string destination, Action<int> progress, out string error)
+        {
+            error = "";
+
             try
             {
-                WebRequest request = WebRequest.Create(info.DownloadUrl);
+                WebRequest request = WebRequest.Create(url);
                 request.Timeout = 30000;
 
                 HttpWebRequest http = request as HttpWebRequest;
-                if (http != null) http.UserAgent = "LocationWatch";
+                if (http != null)
+                {
+                    http.UserAgent = "LocationWatch";
+
+                    if (isApi) http.Accept = "application/octet-stream";
+                }
 
                 using (WebResponse response = request.GetResponse())
                 using (Stream input = response.GetResponseStream())
@@ -155,13 +199,15 @@ namespace LocationWatch
                     }
                 }
 
-                if (info.Size > 0 && new FileInfo(destination).Length != info.Size)
+                long length = new FileInfo(destination).Length;
+
+                if (info.Size > 0 && length != info.Size)
                 {
+                    error = string.Format("получено {0} байт вместо {1}", length, info.Size);
                     try { File.Delete(destination); } catch { }
                     return false;
                 }
 
-                // GitHub отдаёт digest вида "sha256:<hex>" — сверяем, чтобы исключить подмену
                 if (!string.IsNullOrEmpty(info.Digest) && info.Digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
                 {
                     string expected = info.Digest.Substring(7).Trim();
@@ -169,6 +215,7 @@ namespace LocationWatch
 
                     if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
                     {
+                        error = "SHA-256 не совпал с дайджестом GitHub";
                         try { File.Delete(destination); } catch { }
                         return false;
                     }
@@ -176,11 +223,20 @@ namespace LocationWatch
 
                 return true;
             }
-            catch
+            catch (WebException ex)
             {
-                try { File.Delete(destination); } catch { }
-                return false;
+                HttpWebResponse response = ex.Response as HttpWebResponse;
+                error = response != null
+                    ? string.Format("HTTP {0} {1}", (int)response.StatusCode, response.StatusDescription)
+                    : "сеть: " + ex.Message;
             }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+            }
+
+            try { File.Delete(destination); } catch { }
+            return false;
         }
 
         /// <summary>

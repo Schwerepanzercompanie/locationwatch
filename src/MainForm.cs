@@ -119,7 +119,7 @@ namespace LocationWatch
             public string Url;
         }
 
-        public const string AppVersion = "1.3.0";
+        public const string AppVersion = "1.3.1";
         private float scale = 1f;
 
         private int S(int value)
@@ -1602,6 +1602,23 @@ namespace LocationWatch
             }
         }
 
+        private void OpenReleasePage(string url)
+        {
+            if (string.IsNullOrEmpty(url)) return;
+
+            try
+            {
+                System.Diagnostics.ProcessStartInfo info = new System.Diagnostics.ProcessStartInfo();
+                info.FileName = url;
+                info.UseShellExecute = true;
+                System.Diagnostics.Process.Start(info);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось открыть браузер: " + ex.Message, "Обновление", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
         private void AskInstallUpdate()
         {
             if (pendingUpdate == null) return;
@@ -1638,14 +1655,27 @@ namespace LocationWatch
             }))
             .ContinueWith(t =>
             {
-                bool downloaded = !t.IsFaulted && t.Result;
+                DownloadResult download = t.IsFaulted || t.Result == null
+                    ? new DownloadResult()
+                    : t.Result;
 
-                if (!downloaded)
+                if (download.Error == null) download.Error = "внутренняя ошибка";
+
+                if (!download.Ok)
                 {
                     btnUpdates.Enabled = true;
                     lblStatus.Text = "Не удалось скачать обновление";
-                    MessageBox.Show("Не удалось скачать обновление. Проверьте интернет или скачайте вручную со страницы релиза.",
-                        "Обновление", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    Journal.Write("Обновление: ошибка скачивания — " + download.Error);
+
+                    DialogResult openPage = MessageBox.Show(
+                        "Не удалось скачать обновление." + Environment.NewLine + Environment.NewLine +
+                        download.Error + Environment.NewLine + Environment.NewLine +
+                        "Открыть страницу релиза, чтобы скачать вручную?",
+                        "Обновление",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Warning);
+
+                    if (openPage == DialogResult.Yes) OpenReleasePage(info.PageUrl);
                     return;
                 }
 
